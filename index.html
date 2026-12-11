@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>霧ヶ原 月見屋の夜</title>
+<meta name="claude:search" content="江戸時代の宿場町を舞台にした、小説風の宝探しアドベンチャーゲーム。選択肢で物語が分岐し、9種類の結末がある。旅絵師になって、十三夜の晩に大判小判の入った千両箱の謎を追う。挿絵は墨と藍の浮世絵風。サウンドノベルやかまいたち系の読み物ゲーム。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600&family=Yuji+Syuku&display=swap" rel="stylesheet">
+<style>
+/* 設計メモ: 藍の夜に和紙色の文字、朱は印と選択肢だけに使う。縦書きの題字が主役。 */
+:root{
+  --ink:#0a1020; --night:#141e3c; --panel:#0c1124; --washi:#efe6d2;
+  --dim:#9aa4bf; --gold:#e3b95a; --shu:#c8372d; --line:rgba(239,230,210,.28);
+  --disp:'Yuji Syuku','Shippori Mincho','Hiragino Mincho ProN','Yu Mincho',serif;
+  --body:'Shippori Mincho','Hiragino Mincho ProN','Yu Mincho',serif;
+  color-scheme:dark;
+}
+html,body{margin:0;min-height:100%;background:var(--ink);color:var(--washi);font-family:var(--body);-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#stage{max-width:760px;margin:0 auto;padding:12px 12px 48px}
+.btn{background:transparent;border:1px solid var(--line);padding:.75em 1.3em;border-radius:2px;cursor:pointer;letter-spacing:.12em;transition:border-color .2s,background .2s}
+.btn:hover{border-color:var(--gold);background:rgba(227,185,90,.08)}
+.btn.shu{background:#8f2a24;border-color:#c8372d}
+.btn.shu:hover{background:#a8322b}
+.btn[disabled]{opacity:.35;cursor:default}
+.artbox{position:relative;border:1px solid var(--line);background:#000;line-height:0}
+.artbox svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+<main id="stage">
+
+<section id="screen-title">
+<style>
+.title-art h1{position:absolute;top:7%;right:6%;margin:0;display:flex;flex-direction:row-reverse;gap:.55em;writing-mode:vertical-rl;font-family:var(--disp);font-weight:400;color:var(--washi);text-shadow:0 0 14px rgba(8,12,30,.9),0 2px 0 rgba(8,12,30,.8);line-height:1.1}
+.title-art h1 span:first-child{font-size:clamp(20px,5.2vw,38px);letter-spacing:.25em;padding-top:1.2em;color:var(--gold)}
+.title-art h1 span:last-child{font-size:clamp(30px,8vw,60px);letter-spacing:.15em}
+.title-sub{font-family:var(--disp);text-align:center;letter-spacing:.35em;color:var(--dim);margin:22px 0 6px;font-size:clamp(13px,3.4vw,16px)}
+.title-menu{display:flex;flex-direction:column;gap:12px;max-width:360px;margin:22px auto 0}
+.title-note{max-width:34em;margin:30px auto 0;color:var(--dim);font-size:14px;line-height:1.9;text-align:center}
+</style>
+<div class="artbox title-art" id="title-art"><h1><span>霧ヶ原</span><span>月見屋の夜</span></h1></div>
+<p class="title-sub">千両箱異聞 ― 十三夜の宝さがし</p>
+<div class="title-menu">
+  <button class="btn shu" id="btn-new" type="button">はじめから</button>
+  <button class="btn" id="btn-cont" type="button">つづきから</button>
+  <button class="btn" id="btn-end" type="button">結末一覧</button>
+</div>
+<p class="title-note">文字をタップ（Enter / スペース）で読み進め、選択肢が出たら選びます。数字キーでも選べます。選び方しだいで結末は変わります。</p>
+</section>
+
+<section id="screen-game" hidden>
+<style>
+.bar{display:flex;justify-content:space-between;align-items:center;margin:0 0 8px;gap:8px}
+.bar .btn{padding:.4em .9em;font-size:14px;letter-spacing:.08em}
+.scene-art.in svg{animation:fadein .9s ease both}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+#box{position:relative;margin-top:10px;background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--gold);padding:18px 18px 28px;min-height:9.5em;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#txt{margin:0;font-size:clamp(16px,4.3vw,19px);line-height:2;letter-spacing:.06em;white-space:pre-wrap}
+#txt.say{color:#f6e8bd}
+#next{position:absolute;right:14px;bottom:6px;color:var(--gold);font-size:14px;animation:blink 1.2s ease-in-out infinite}
+@keyframes blink{50%{opacity:.2}}
+#choices{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.choice{display:flex;gap:12px;align-items:baseline;text-align:left;width:100%;background:#131b36;border:1px solid var(--line);border-left:4px solid var(--shu);padding:13px 14px;font-size:clamp(15px,4vw,17px);line-height:1.7;letter-spacing:.05em;cursor:pointer;transition:background .2s,border-color .2s}
+.choice:hover{background:#1b2547;border-color:var(--gold);border-left-color:var(--shu)}
+.choice .n{color:var(--gold);font-family:var(--disp);min-width:1.1em}
+#endcard{margin-top:12px;border:1px solid var(--gold);background:var(--panel);padding:26px 18px;text-align:center}
+#endcard .kind{display:inline-block;font-size:13px;letter-spacing:.3em;padding:.2em .9em;border:1px solid var(--shu);color:#f3b1aa}
+#endcard h2{font-family:var(--disp);font-weight:400;font-size:clamp(26px,7vw,40px);letter-spacing:.2em;margin:16px 0 6px}
+#endcard .count{color:var(--dim);font-size:14px}
+#endcard .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:20px}
+</style>
+<div class="bar">
+  <button class="btn" id="btn-note" type="button">手帖</button>
+  <button class="btn" id="btn-home" type="button">タイトルへ</button>
+</div>
+<div class="artbox scene-art" id="art"></div>
+<div id="box" role="button" tabindex="0" aria-label="次へ進む"><p id="txt"></p><span id="next" hidden>▼</span></div>
+<div id="choices" hidden></div>
+<div id="endcard" hidden></div>
+</section>
+
+<section id="screen-endings" hidden>
+<style>
+.end-h{font-family:var(--disp);font-weight:400;letter-spacing:.3em;text-align:center;font-size:clamp(22px,6vw,30px);margin:24px 0 4px}
+.end-count{text-align:center;color:var(--dim);margin:0 0 20px}
+.end-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.end-list li{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:13px 14px;border:1px solid var(--line);background:#101830}
+.end-list li.lock{color:var(--dim)}
+.end-list .k{font-size:12px;letter-spacing:.2em;color:#f3b1aa;white-space:nowrap}
+.end-back{display:flex;justify-content:center;margin-top:22px}
+</style>
+<h2 class="end-h">結末一覧</h2>
+<p class="end-count" id="end-count"></p>
+<ul class="end-list" id="end-list"></ul>
+<div class="end-back"><button class="btn" id="btn-end-back" type="button">もどる</button></div>
+</section>
+
+<div id="notebook" hidden>
+<style>
+#notebook{position:fixed;inset:0;background:rgba(5,8,18,.82);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+#notebook .sheet{max-width:520px;width:100%;max-height:86%;overflow:auto;background:#e9dfc6;color:#241a12;padding:22px 20px;border-radius:2px;border-left:10px solid #8f2a24}
+#notebook h3{font-family:var(--disp);font-weight:400;letter-spacing:.4em;margin:0 0 12px;font-size:22px}
+#notebook ul{margin:0;padding-left:1.2em;line-height:1.9;font-size:15px}
+#notebook .none{color:#6b5b48;font-size:14px}
+#notebook .btn{margin-top:16px;color:#241a12;border-color:#8f7a5a}
+</style>
+<div class="sheet" role="dialog" aria-label="手帖">
+  <h3>手帖</h3>
+  <ul id="note-list"></ul>
+  <button class="btn" id="btn-note-close" type="button">閉じる</button>
+</div>
+</div>
+
+</main>
+
+<script>
+/* =====================================================================
+   霧ヶ原 月見屋の夜
+   このファイルは大きく3つに分かれています。
+     1) 挿絵 ART      : 場面ごとのSVG（絵）を返す関数
+     2) 物語 SC       : 場面ごとの文章・選択肢・分岐（ここを書き足せば物語が増える）
+     3) エンジン      : 表示・進行・セーブ（ふだんは触らなくてOK）
+   ===================================================================== */
+
+/* ---------- 1) 挿絵 ---------- */
+const W = 640, H = 360;
+
+// 山の稜線。y=基準の高さ, amp=起伏, seed=形を変える数
+function ridge(y, col, amp, seed, op) {
+  let d = `M0,${H}L0,${y}`;
+  for (let x = 0; x <= W; x += 16) {
+    const v = y + Math.sin(x * .013 + seed) * amp + Math.sin(x * .037 + seed * 2.1) * amp * .45;
+    d += `L${x},${v.toFixed(1)}`;
+  }
+  return `<path d="${d}L${W},${H}Z" fill="${col}" opacity="${op || 1}"/>`;
+}
+function stars(n) {
+  let s = '';
+  for (let i = 0; i < n; i++) {
+    const x = (i * 137 + 31) % W, y = (i * 71 + 13) % 160, r = (i % 3) * .5 + .6;
+    s += `<circle cx="${x}" cy="${y}" r="${r}" fill="#f6ecc9" opacity="${(.3 + (i % 4) * .15).toFixed(2)}"/>`;
+  }
+  return s;
+}
+const moon = (x, y, r) =>
+  `<circle cx="${x}" cy="${y}" r="${r * 2.6}" fill="url(#mh)"/><circle cx="${x}" cy="${y}" r="${r}" fill="#f6ecc9"/>` +
+  `<circle cx="${x - r * .3}" cy="${y - r * .2}" r="${r * .18}" fill="#e6d9aa" opacity=".6"/><circle cx="${x + r * .25}" cy="${y + r * .3}" r="${r * .12}" fill="#e6d9aa" opacity=".5"/>`;
+const mist = (y, h, o) => `<rect x="-10" y="${y}" width="${W + 20}" height="${h}" fill="url(#mg)" opacity="${o}"/>`;
+const glow = (x, y, r, o) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#gl)" opacity="${o}"/>`;
+function torii(cx, by, w, h) {
+  const t = by - h, pw = w * .075;
+  return `<g><rect x="${cx - w / 2 - pw / 2}" y="${t + w * .08}" width="${pw}" height="${h - w * .08}" fill="#c8372d"/>` +
+    `<rect x="${cx + w / 2 - pw / 2}" y="${t + w * .08}" width="${pw}" height="${h - w * .08}" fill="#c8372d"/>` +
+    `<rect x="${cx - w * .56}" y="${t + h * .3}" width="${w * 1.12}" height="${w * .05}" fill="#c8372d"/>` +
+    `<rect x="${cx - w * .6}" y="${t + w * .05}" width="${w * 1.2}" height="${w * .045}" fill="#c8372d"/>` +
+    `<path d="M${cx - w * .7},${t + w * .06} Q${cx},${t - w * .06} ${cx + w * .7},${t + w * .06} L${cx + w * .66},${t + w * .11} Q${cx},${t + w * .02} ${cx - w * .66},${t + w * .11}Z" fill="#15151c"/></g>`;
+}
+const person = (x, y, s, col, extra) =>
+  `<g fill="${col}"><circle cx="${x}" cy="${y - 38 * s}" r="${11 * s}"/><path d="M${x - 17 * s},${y} L${x - 13 * s},${y - 26 * s} Q${x},${y - 32 * s} ${x + 13 * s},${y - 26 * s} L${x + 17 * s},${y}Z"/>${extra || ''}</g>`;
+function pine(x, y, s) {
+  return `<g fill="#2b4535"><path d="M${x},${y - 70 * s} L${x - 18 * s},${y - 38 * s} L${x + 18 * s},${y - 38 * s}Z"/><path d="M${x},${y - 50 * s} L${x - 24 * s},${y - 14 * s} L${x + 24 * s},${y - 14 * s}Z"/><path d="M${x},${y - 30 * s} L${x - 30 * s},${y} L${x + 30 * s},${y}Z"/><rect x="${x - 3 * s}" y="${y}" width="${6 * s}" height="${14 * s}" fill="#2a1d14"/></g>`;
+}
+
+// 全場面共通の枠: 空のグラデーション・霧・光のぼかし・落款を用意する
+const frame = (a, b, inner) =>
+  `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="場面の挿絵"><defs>` +
+  `<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>` +
+  `<linearGradient id="mg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8e3d6" stop-opacity="0"/><stop offset=".5" stop-color="#e8e3d6" stop-opacity=".85"/><stop offset="1" stop-color="#e8e3d6" stop-opacity="0"/></linearGradient>` +
+  `<radialGradient id="gl"><stop offset="0" stop-color="#ffcf70" stop-opacity="1"/><stop offset="1" stop-color="#ffcf70" stop-opacity="0"/></radialGradient>` +
+  `<radialGradient id="mh"><stop offset="0" stop-color="#f6ecc9" stop-opacity=".45"/><stop offset="1" stop-color="#f6ecc9" stop-opacity="0"/></radialGradient>` +
+  `<linearGradient id="wt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2c52"/><stop offset="1" stop-color="#070d20"/></linearGradient>` +
+  `<linearGradient id="wd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fa0a6"/><stop offset="1" stop-color="#4b7580"/></linearGradient>` +
+  `</defs><rect width="${W}" height="${H}" fill="url(#sky)"/>${inner}` +
+  `<rect x="6" y="6" width="${W - 12}" height="${H - 12}" fill="none" stroke="#efe6d2" stroke-opacity=".45" stroke-width="1.5"/>` +
+  `<rect x="${W - 40}" y="${H - 40}" width="24" height="24" rx="3" fill="#c8372d"/><text x="${W - 28}" y="${H - 22}" text-anchor="middle" font-size="16" fill="#f4e9c8" font-family="Yuji Syuku,serif">宗</text></svg>`;
+
+const ART = {
+  // 夕暮れの山道
+  road: () => frame('#243461', '#eba66c',
+    moon(120, 72, 15) + ridge(185, '#4a5683', 22, 1) + ridge(232, '#2b3866', 26, 3) + ridge(290, '#161f40', 16, 5) +
+    `<circle cx="500" cy="236" r="3" fill="#ffcf70"/><circle cx="514" cy="240" r="3" fill="#ffcf70"/><circle cx="527" cy="234" r="3" fill="#ffcf70"/>` +
+    mist(210, 50, .45) +
+    `<path d="M262,360 Q300,300 345,282 Q385,266 408,244 L417,247 Q396,276 362,296 Q335,318 350,360Z" fill="#7a6650" opacity=".9"/>` +
+    `<g fill="#0c1020"><path d="M350,276 L362,258 L374,276Z"/><rect x="357" y="274" width="10" height="24" rx="3"/></g>` +
+    pine(60, 340, 1.5) + pine(120, 350, 1.1) + pine(590, 345, 1.4)),
+
+  // 月見屋の外観
+  inn: () => frame('#080d20', '#1d2b55',
+    stars(45) + moon(530, 72, 26) + ridge(185, '#16224a', 20, 1) + ridge(226, '#0f1838', 16, 4) +
+    glow(320, 200, 230, .28) +
+    `<rect x="150" y="215" width="340" height="112" fill="#2a1b14"/><rect x="180" y="150" width="280" height="68" fill="#33231a"/>` +
+    `<path d="M128,224 L512,224 L470,190 L170,190Z" fill="#10131f"/><path d="M158,158 L482,158 L440,122 L200,122Z" fill="#10131f"/>` +
+    [205, 265, 325, 385].map(x => `<rect x="${x}" y="166" width="40" height="40" fill="#f2c76e" opacity=".88"/><path d="M${x + 20},166V206M${x},186H${x + 40}" stroke="#6e4220" stroke-width="1.6"/>`).join('') +
+    `<rect x="172" y="242" width="86" height="44" fill="#f2c76e" opacity=".72"/><rect x="382" y="242" width="86" height="44" fill="#f2c76e" opacity=".72"/>` +
+    `<path d="M215,242V286M300,242V286M172,264H258M382,264H468M425,242V286" stroke="#6e4220" stroke-width="1.6"/>` +
+    `<rect x="292" y="246" width="56" height="74" fill="#0b0f1c"/><rect x="294" y="244" width="26" height="36" fill="#1d3a6b"/><rect x="322" y="244" width="26" height="36" fill="#1d3a6b"/>` +
+    `<circle cx="307" cy="262" r="6" fill="#efe6d2" opacity=".85"/><circle cx="335" cy="262" r="6" fill="#efe6d2" opacity=".85"/>` +
+    glow(268, 256, 38, .9) + glow(372, 256, 38, .9) +
+    `<ellipse cx="268" cy="256" rx="9" ry="13" fill="#d8402f"/><ellipse cx="372" cy="256" rx="9" ry="13" fill="#d8402f"/>` +
+    `<text x="268" y="261" font-size="12" text-anchor="middle" fill="#f4e9c8" font-family="Yuji Syuku,serif">月</text><text x="372" y="261" font-size="12" text-anchor="middle" fill="#f4e9c8" font-family="Yuji Syuku,serif">月</text>` +
+    `<path d="M0,332 L640,332 L640,360 L0,360Z" fill="#2b3350"/><path d="M0,346 H640 M120,332 L60,360 M320,332 V360 M520,332 L580,360" stroke="#1a2038" stroke-width="2"/>` +
+    mist(300, 50, .55) + mist(170, 40, .22)),
+
+  // 囲炉裏の間
+  irori: () => frame('#1a0f0a', '#2d1a10',
+    `<rect width="640" height="250" fill="#2a190f"/>` +
+    Array.from({ length: 16 }, (_, i) => `<rect x="${i * 40}" width="2" height="250" fill="#140a05" opacity=".55"/>`).join('') +
+    `<rect width="640" height="34" fill="#120a05"/>` +
+    `<rect x="60" y="62" width="130" height="110" fill="#d9d0b4" opacity=".3"/><circle cx="125" cy="112" r="20" fill="#f6ecc9" opacity=".75"/><path d="M125,62V172M60,117H190" stroke="#140b06" stroke-width="4"/><rect x="60" y="62" width="130" height="110" fill="none" stroke="#140b06" stroke-width="6"/>` +
+    `<rect y="250" width="640" height="110" fill="#3b2415"/><path d="M0,290 H640 M0,330 H640" stroke="#1c0f07" stroke-width="2" opacity=".6"/>` +
+    glow(320, 270, 270, .85) +
+    `<rect x="220" y="272" width="200" height="56" rx="4" fill="#150c07"/><ellipse cx="320" cy="282" rx="86" ry="14" fill="#8e8576"/>` +
+    `<path d="M296,284 Q288,254 308,234 Q310,258 324,248 Q332,264 344,284Z" fill="#ff9a2e"/><path d="M308,284 Q304,264 318,252 Q320,268 330,284Z" fill="#ffd36b"/>` +
+    `<path d="M320,34V196" stroke="#0e0805" stroke-width="3"/><ellipse cx="320" cy="212" rx="42" ry="26" fill="#0e0805"/><ellipse cx="320" cy="190" rx="36" ry="8" fill="#1a0f08"/>` +
+    `<path d="M310,180 Q302,160 312,146 Q320,132 312,118 M332,176 Q340,158 330,144" stroke="#efe6d2" stroke-width="3" fill="none" opacity=".28"/>` +
+    person(150, 338, 1.6, '#0f0805', `<rect x="168" y="300" width="5" height="46" fill="#0f0805" transform="rotate(12 168 300)"/>`) +
+    person(500, 336, 1.5, '#0f0805', `<path d="M474,282 L526,282 L520,270 L480,270Z"/><rect x="520" y="316" width="30" height="22"/>`) +
+    person(575, 300, 1.15, '#0f0805') + person(80, 300, 0.01, '#0f0805')),
+
+  // 夜の廊下
+  corridor: () => frame('#080b1a', '#10162c',
+    `<rect x="190" y="90" width="260" height="170" fill="#cfc6a8" opacity=".55"/>` +
+    [0, 1, 2, 3, 4].map(i => `<path d="M${190 + i * 65},90V260" stroke="#2a1d14" stroke-width="3"/>`).join('') +
+    [0, 1, 2, 3, 4].map(i => `<path d="M190,${90 + i * 42.5}H450" stroke="#2a1d14" stroke-width="3"/>`).join('') +
+    `<path d="M0,0 L190,90 L190,260 L0,360Z" fill="#0b0f20"/><path d="M640,0 L450,90 L450,260 L640,360Z" fill="#0b0f20"/>` +
+    `<path d="M24,48 L176,102 L176,248 L24,312Z" fill="#cfc6a8" opacity=".17"/><path d="M616,48 L464,102 L464,248 L616,312Z" fill="#cfc6a8" opacity=".17"/>` +
+    `<path d="M24,48 L176,102 M24,312 L176,248 M100,75 V280 M60,62 V296" stroke="#1d150e" stroke-width="2.5" opacity=".8"/>` +
+    `<path d="M0,360 L190,260 L450,260 L640,360Z" fill="#3a2618"/><path d="M90,360 L250,260 M190,360 L285,260 M320,360 V260 M450,360 L355,260 M550,360 L390,260" stroke="#20130b" stroke-width="2"/>` +
+    `<path d="M290,360 L325,262 L385,262 L460,360Z" fill="#f6ecc9" opacity=".1"/>` +
+    `<g fill="#0a0a12" opacity=".92"><circle cx="320" cy="152" r="22"/><path d="M278,262 L286,190 Q320,170 354,190 L362,262Z"/><path d="M350,200 L406,218 L402,230 L346,214Z"/></g>` +
+    `<path d="M296,150 Q320,128 344,150" stroke="#0a0a12" stroke-width="7" fill="none"/>`),
+
+  // 夜明け・朝の宿場
+  dawn: () => frame('#efc7a2', '#f7efdc',
+    `<circle cx="470" cy="190" r="74" fill="#fbe4b4" opacity=".5"/><circle cx="470" cy="190" r="38" fill="#fbe9c2"/>` +
+    ridge(180, '#c4c8d2', 18, 2) + ridge(215, '#a2aec2', 20, 5) + ridge(255, '#7d8da8', 14, 7) +
+    `<g fill="#44526f"><rect x="110" y="238" width="120" height="48"/><rect x="128" y="212" width="86" height="30"/></g><path d="M96,242 L244,242 L224,226 L116,226Z M118,216 L224,216 L206,198 L136,198Z" fill="#2b3550"/><rect x="190" y="252" width="14" height="14" fill="#f2c76e" opacity=".8"/>` +
+    mist(235, 55, .6) + mist(290, 70, .5) +
+    `<path d="M330,90 q8,-8 16,0 q8,-8 16,0 M390,120 q6,-6 12,0 q6,-6 12,0" stroke="#4a5568" stroke-width="2" fill="none"/>`),
+
+  // 山寺
+  temple: () => frame('#9db4cc', '#f1dcb6',
+    ridge(165, '#8aa0b8', 16, 2) + ridge(200, '#6f8aa0', 18, 5) +
+    `<rect y="322" width="640" height="38" fill="#7d6c4c"/>` +
+    `<rect x="300" y="200" width="250" height="92" fill="#6b4a33"/><rect x="320" y="228" width="210" height="64" fill="#2a1a10"/>` +
+    [312, 362, 412, 462, 512].map(x => `<rect x="${x}" y="206" width="9" height="86" fill="#8a2f26"/>`).join('') +
+    `<path d="M268,208 Q425,196 582,208 L550,168 Q425,132 300,168Z" fill="#2c3340"/><path d="M300,168 Q425,132 550,168" stroke="#566075" stroke-width="3" fill="none"/>` +
+    `<path d="M330,180 L318,204 M372,172 L364,200 M425,168 V198 M478,172 L486,200 M520,180 L532,204" stroke="#454f63" stroke-width="2"/>` +
+    `<path d="M332,292 L518,292 L562,360 L288,360Z" fill="#b8b2a2"/><path d="M322,306 H528 M312,324 H538 M300,344 H550" stroke="#8a8474" stroke-width="2"/>` +
+    `<g fill="#9a9484"><rect x="236" y="318" width="34" height="8"/><rect x="246" y="290" width="14" height="30"/><rect x="238" y="272" width="30" height="20"/><path d="M230,272 L253,258 L276,272Z"/></g><rect x="246" y="278" width="14" height="9" fill="#ffcf70" opacity=".6"/>` +
+    `<rect x="98" y="205" width="24" height="125" fill="#4a3426"/>` +
+    [[72, 170, 52, '#e3b23c'], [132, 148, 58, '#f0c75a'], [166, 196, 44, '#d9a32c'], [52, 214, 40, '#d9a32c'], [108, 122, 40, '#e3b23c'], [92, 190, 44, '#f0c75a']].map(c => `<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}" fill="${c[3]}"/>`).join('') +
+    [[60, 336], [96, 342], [140, 334], [180, 344], [214, 338]].map(p => `<ellipse cx="${p[0]}" cy="${p[1]}" rx="14" ry="4" fill="#e3b23c" opacity=".85"/>`).join('') +
+    [[200, 240], [230, 270], [170, 290], [250, 230]].map(p => `<ellipse cx="${p[0]}" cy="${p[1]}" rx="5" ry="2.5" fill="#e3b23c" transform="rotate(35 ${p[0]} ${p[1]})"/>`).join('') +
+    mist(176, 36, .3)),
+
+  // 昼の池と鳥居
+  pond: () => frame('#bcd0cf', '#f3e8cf',
+    ridge(172, '#9db7b3', 16, 3) + ridge(208, '#7fa19d', 18, 6) +
+    `<rect y="250" width="640" height="110" fill="url(#wd)"/>` +
+    `<path d="M20,270 H620 M60,292 H580 M110,316 H530 M170,340 H470" stroke="#d9ecee" stroke-width="2" opacity=".28"/>` +
+    `<ellipse cx="215" cy="262" rx="120" ry="9" fill="#5b5a43"/>` +
+    `<g transform="translate(0 ${2 * 262}) scale(1 -1)" opacity=".3">${torii(215, 262, 112, 122)}</g>` +
+    torii(215, 262, 112, 122) +
+    `<g><rect x="440" y="238" width="44" height="26" fill="#8a8678"/><path d="M432,240 L462,220 L492,240Z" fill="#5d5a4e"/></g><ellipse cx="462" cy="264" rx="44" ry="6" fill="#5b5a43"/>` +
+    `<g stroke="#b8a36a" stroke-width="2.5" opacity=".9"><path d="M520,262 V218 M530,262 V210 M542,262 V222 M556,262 V214 M568,262 V224 M30,264 V224 M42,264 V214 M54,264 V228"/></g>` +
+    mist(205, 45, .45)),
+
+  // 夜の池（月が鳥居をくぐる）
+  pondNight: (people) => frame('#070b1c', '#1d2b55',
+    stars(50) + moon(320, 126, 34) + ridge(212, '#17234a', 18, 2) + ridge(240, '#101a38', 14, 5) +
+    `<rect y="262" width="640" height="98" fill="url(#wt)"/>` +
+    `<ellipse cx="320" cy="302" rx="36" ry="9" fill="#f6ecc9" opacity=".5"/><path d="M250,296 H390 M270,310 H370 M286,322 H354" stroke="#f6ecc9" stroke-width="2" opacity=".28"/>` +
+    `<ellipse cx="400" cy="266" rx="250" ry="9" fill="#05080f"/>` +
+    `<g transform="translate(0 ${2 * 266}) scale(1 -1)" opacity=".22">${torii(320, 266, 190, 172)}</g>` +
+    torii(320, 266, 190, 172) +
+    `<g><rect x="468" y="244" width="40" height="24" fill="#2b2f40"/><path d="M460,246 L488,228 L516,246Z" fill="#1a1d2a"/></g>` +
+    `<path d="M330,268 L486,270" stroke="#e3b95a" stroke-width="2" stroke-dasharray="3 6" opacity=".75"/>` +
+    `<path d="M490,272 l3,-9 l3,9 l9,3 l-9,3 l-3,9 l-3,-9 l-9,-3z" fill="#ffd978"/>` +
+    (people ? person(96, 330, 1.5, '#04060d') + person(150, 336, 1.7, '#04060d') + person(205, 328, 1.4, '#04060d') + person(250, 340, 1.8, '#04060d') +
+      glow(120, 300, 40, .9) + glow(228, 304, 40, .9) + `<circle cx="120" cy="300" r="5" fill="#ffd36b"/><circle cx="228" cy="304" r="5" fill="#ffd36b"/>` : '') +
+    mist(250, 50, .5) + mist(305, 55, .3)),
+
+  // 水車小屋
+  wheel: () => frame('#a9c1a1', '#ece2c2',
+    ridge(172, '#7d9b78', 18, 3) + ridge(208, '#5f8260', 20, 6) +
+    `<rect y="268" width="640" height="92" fill="#6a7d55"/>` +
+    pine(40, 300, 1.7) + pine(98, 310, 1.2) + pine(580, 306, 1.6) + pine(620, 312, 1.1) +
+    `<path d="M0,306 Q160,290 320,310 T640,304 L640,360 L0,360Z" fill="#6d98a8"/><path d="M40,322 H150 M200,334 H330 M380,320 H500 M420,346 H560" stroke="#e8f4f4" stroke-width="2" opacity=".5"/>` +
+    `<rect x="130" y="205" width="170" height="78" fill="#6a4c36"/><rect x="195" y="226" width="44" height="57" fill="#150c06"/><path d="M195,226 L218,231 L218,283 L195,283Z" fill="#8a6446"/>` +
+    `<path d="M104,214 L215,148 L326,214Z" fill="#b39a5c"/><path d="M130,200 L200,160 M170,206 L226,170 M214,208 L252,178" stroke="#8a7440" stroke-width="2"/>` +
+    `<g fill="#0c0c14"><ellipse cx="262" cy="176" rx="11" ry="6"/><circle cx="272" cy="170" r="4.5"/><path d="M276,170 L286,172 L276,174Z"/></g>` +
+    `<rect x="300" y="238" width="58" height="8" fill="#4a3320"/><rect x="330" y="150" width="96" height="8" fill="#6a4c36"/><path d="M420,158 V180 M426,158 V184 M414,158 V178" stroke="#d9ecee" stroke-width="2.5" opacity=".7"/>` +
+    `<circle cx="400" cy="244" r="62" fill="none" stroke="#5a3d28" stroke-width="7"/><circle cx="400" cy="244" r="14" fill="#4a3320"/>` +
+    Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return `<path d="M400,244 L${(400 + Math.cos(a) * 62).toFixed(1)},${(244 + Math.sin(a) * 62).toFixed(1)}" stroke="#5a3d28" stroke-width="5"/><circle cx="${(400 + Math.cos(a) * 62).toFixed(1)}" cy="${(244 + Math.sin(a) * 62).toFixed(1)}" r="6" fill="#7a5638"/>`; }).join('') +
+    mist(196, 36, .3)),
+
+  // 千両箱
+  chest: () => frame('#05070f', '#141b33',
+    moon(560, 60, 20) + ridge(250, '#0c1226', 14, 3) +
+    `<ellipse cx="320" cy="316" rx="280" ry="58" fill="#2b1d14"/><ellipse cx="320" cy="304" rx="236" ry="40" fill="#1a110a"/>` +
+    glow(320, 232, 250, .95) +
+    `<path d="M214,246 L428,246 L416,196 L226,196Z" fill="#7a5030"/><path d="M234,240 L408,240 L400,204 L242,204Z" fill="#2a1a0e"/>` +
+    [[250, 232], [276, 236], [302, 230], [330, 236], [356, 230], [382, 236], [262, 222], [292, 220], [322, 224], [352, 220], [380, 224], [306, 212], [338, 210], [270, 212]].map((p, i) =>
+      `<ellipse cx="${p[0]}" cy="${p[1]}" rx="17" ry="10" fill="${i % 3 ? '#e8b53a' : '#f2c84e'}" stroke="#9a6c10" stroke-width="1.5"/><path d="M${p[0] - 6},${p[1]} H${p[0] + 6}" stroke="#9a6c10" stroke-width="1.5"/>`).join('') +
+    `<ellipse cx="288" cy="210" rx="38" ry="22" fill="#f0c446" stroke="#9a6c10" stroke-width="2"/><path d="M262,210 H314 M288,192 V228" stroke="#b98a1c" stroke-width="2"/>` +
+    `<ellipse cx="366" cy="206" rx="36" ry="21" fill="#e8b53a" stroke="#9a6c10" stroke-width="2"/><path d="M342,206 H390 M366,189 V223" stroke="#b98a1c" stroke-width="2"/>` +
+    `<rect x="208" y="246" width="224" height="68" fill="#6a4528"/><rect x="208" y="246" width="224" height="68" fill="none" stroke="#2a1a0e" stroke-width="3"/>` +
+    `<rect x="238" y="246" width="10" height="68" fill="#2a2a30"/><rect x="392" y="246" width="10" height="68" fill="#2a2a30"/><rect x="208" y="276" width="224" height="9" fill="#2a2a30"/><circle cx="320" cy="280" r="9" fill="#9a8a5a"/>` +
+    [[200, 160], [440, 170], [150, 250], [490, 240], [320, 150]].map(p => `<path d="M${p[0]},${p[1] - 10} l3,7 l7,3 l-7,3 l-3,7 l-3,-7 l-7,-3 l7,-3z" fill="#ffe08a"/>`).join('')),
+};
+ART.title = () => ART.pondNight(false);
+
+/* ---------- 2) 物語 ----------
+   場面(scene)の書き方
+     art     : 挿絵の名前（上の ART のキー）
+     text    : 文章の配列。1つずつ表示される。f(フラグ)で内容を変えたいときは f=>[...] と書く
+     set     : この場面に入ったときに立てるフラグ（例 {talked_yahei:true}）
+     choices : 選択肢の配列。t=表示文, to=行き先(場面id。f=>... で分岐もできる),
+               set/add=選んだ時のフラグ操作, if=表示条件
+     end     : 結末にしたい場面だけ {title, kind}
+   =================================================================== */
+const KIND = { true: '真結末', good: '良き結末', bad: '悲しき結末', funny: '珍結末', secret: '隠し結末' };
+const nTalk = f => [f.talked_yahei, f.talked_kuroda, f.talked_suzu].filter(Boolean).length;
+const nVisit = f => [f.visited_temple, f.visited_pond, f.visited_wheel].filter(Boolean).length;
+const safeNow = f => !!(f.exposed || (f.trust_kuroda || 0) >= 1);
+
+const SC = {
+  /* ----- 序 ----- */
+  prologue: {
+    art: 'road',
+    text: [
+      '天保十二年、晩秋。私は宗太郎という名の旅絵師である。三十を過ぎても名は売れず、江戸を出てふた月、信濃へ抜ける山道をひとり歩いていた。',
+      '日が傾き、霧が足もとに這いはじめたころ、道端の岩に腰かけた老人に呼びとめられた。顔は土のように青く、息は浅い。',
+      '「絵師どの…頼みがある。この紙を、霧ヶ原の月見屋へ…十三夜の晩までに、届けてくれ」',
+      '老人が震える手で差し出したのは、半分に破られた古い絵図だった。寺、池、水車、小さな鳥居。墨の線は拙いのに、なぜか絵心をくすぐる。端には、かすれた朱でこう記されている。\n『天満屋　千両』',
+      '顔を上げると、老人は眠るように目を閉じていた。息は、もうなかった。',
+      '近くの村の者に頼んで老人を葬ってもらうと、日はすっかり暮れていた。霧の向こうに、ぽつりと灯りが見える。あれが霧ヶ原の宿場だろう。'
+    ],
+    choices: [
+      { t: '老人の頼みを引き受け、月見屋へ向かう', to: 'inn' },
+      { t: '厄介ごとはごめんだ。江戸へ引き返す', to: 'end_home' }
+    ]
+  },
+  end_home: {
+    art: 'road',
+    text: [
+      '私は絵図を懐にしまい、来た道を引き返した。宝の話など、絵師の食い扶持にはならぬ。',
+      '江戸へ戻って半年後、風の便りに聞いた。霧ヶ原の宿場で、十三夜の晩に大騒ぎがあったらしい、と。',
+      '真相を知る者は、もういない。私の画帖には、あの老人の顔だけが残った。'
+    ],
+    end: { title: '引き返した絵師', kind: 'bad' }
+  },
+
+  /* ----- 月見屋 ----- */
+  inn: {
+    art: 'inn',
+    text: [
+      '霧ヶ原宿に着いたころには、とっぷりと日が暮れていた。石畳の先、提灯をさげた二階建ての宿が霧に浮かんでいる。屋号は「月見屋」。',
+      '暖簾をくぐると、凛とした面持ちの女が三つ指をついた。\n「ようこそ。女将のお蔦でございます。今宵は十三夜、お月見のお客様で、ほとんど満室なんですよ」',
+      '通されたのは二階の「桔梗の間」。障子を開けると、霧の切れ間に丸い月がのぞいていた。',
+      '荷を解いたところで、ふと手が止まる。懐の絵図を、どうしたものか。'
+    ],
+    choices: [
+      { t: '絵図は肌身離さず、懐に入れておく', to: 'irori', set: { hidden: false } },
+      { t: '画帖に挟み、荷物の底に隠しておく', to: 'irori', set: { hidden: true } }
+    ]
+  },
+
+  irori: {
+    art: 'irori',
+    set: { irori_seen: true },
+    text: f => f.irori_seen
+      ? ['炉の火がぱちりとはぜた。さて、次は誰と話そうか。']
+      : [
+        '階下の囲炉裏の間では、夕餉の支度ができていた。先客は三人。',
+        '人なつこい笑みの薬売り、弥平。壁際で刀を抱えて黙りこむ浪人、黒田典膳。そして膳を運ぶ、十六ほどの娘、おすず。',
+        '「さあさ、お月見膳でございます」\nお蔦が笑った。炉の火が、皆の顔をあかく染めている。'
+      ],
+    choices: [
+      { t: '薬売りの弥平に話しかける', to: 'talk_yahei', if: f => !f.talked_yahei },
+      { t: '浪人の黒田に話しかける', to: 'talk_kuroda', if: f => !f.talked_kuroda },
+      { t: '娘のおすずに話しかける', to: 'talk_suzu', if: f => !f.talked_suzu },
+      { t: '夜も更けた。部屋に戻って休む', to: 'night', if: f => nTalk(f) >= 2 }
+    ]
+  },
+
+  talk_yahei: {
+    art: 'irori',
+    set: { talked_yahei: true },
+    text: [
+      '「絵師さんかい。いい商売だ。ところで、この宿場に伝わる話を知ってるかね」\n弥平は声をひそめた。',
+      '「天保の大飢饉のころ、天満屋って豪商がいてな。米を買い占め、飢えた村人から銭を搾り取った。ところがある晩、店ごと忽然と姿を消した。千両箱を、この宿場のどこかに埋めてな」',
+      '「謎歌が残されたって話だが、誰も解けやしねえ」\nふいに、弥平の目が細くなる。「…ところで絵師さん、あんた、何か“それらしい物”を持ってやしないかい？」'
+    ],
+    choices: [
+      { t: '実は、老人から絵図を預かっている', to: 'yahei_after', add: { trust_yahei: 1 }, set: { told_yahei: true } },
+      { t: '何のことやら、とぼける', to: 'irori' }
+    ]
+  },
+  yahei_after: {
+    art: 'irori',
+    text: [
+      '「へえ、そいつぁ心強い！」弥平は膝を打って笑った。「ひとつ手を組もうじゃないか。宝が出たら、山分けだ」',
+      '笑顔は人懐こい。けれど、薬箱を撫でる指先だけが、妙に落ち着いて見えた。'
+    ],
+    choices: [{ t: '曖昧に笑って、席を立つ', to: 'irori' }]
+  },
+
+  talk_kuroda: {
+    art: 'irori',
+    set: { talked_kuroda: true, kuroda_warn: true },
+    text: [
+      '壁際の浪人は、私が近づいても目を上げなかった。\n「…宝の話なら、聞く気はない」',
+      '「だが忠告はしておく。千両箱の噂で、この宿場にはこの十年、よそ者が絶えぬ。掘り返された畑も一つや二つではない。宝探しは、人の心を腐らせる」',
+      '低い声は、不思議と誠実に響いた。名は黒田典膳。主家を失い、国元の村への借財を背負って流れる身だという。',
+      '「あの薬売りの箱は軽すぎる。薬を売る者の荷ではない。…気をつけることだ」'
+    ],
+    choices: [
+      { t: '黒田に絵図のことを打ち明ける', to: 'kuroda_after', add: { trust_kuroda: 1 }, set: { told_kuroda: true } },
+      { t: '礼を言って、席を離れる', to: 'irori' }
+    ]
+  },
+  kuroda_after: {
+    art: 'irori',
+    text: [
+      '黒田は長いあいだ黙っていた。やがて、ぽつりと言う。\n「…そうか。ならば、決して一人で動くな」',
+      'それだけ言って、浪人はまた目を閉じた。炉の火が、その横顔の傷をちらりと照らした。'
+    ],
+    choices: [{ t: '深く頭を下げて、席を離れる', to: 'irori' }]
+  },
+
+  talk_suzu: {
+    art: 'irori',
+    set: { talked_suzu: true, clue_verse: true },
+    text: [
+      '膳を下げていたおすずが、私の画帖に気づいた。\n「あの…絵を、お描きになるのですか？」',
+      '一枚、囲炉裏の火を描いてみせると、娘の頬がほころんだ。\n「きれい…。祖父が生きていたころ、よく申しておりました」',
+      '「『月が鳥居をくぐるとき、影が行き先を教える』って。意味は、わからないのですけれど」',
+      '言ってから、おすずははっとして口を押さえ、胸の守り袋を握りしめた。'
+    ],
+    choices: [
+      { t: '守り袋のことは聞かず、そっとしておく', to: 'irori' },
+      { t: 'その守り袋のことを尋ねる', to: 'suzu_amulet' }
+    ]
+  },
+  suzu_amulet: {
+    art: 'irori',
+    set: { amulet_seen: true },
+    text: [
+      '「…何でもありません。ただの、祖父の形見で」\nおすずは目を伏せ、盆を抱えて走り去った。',
+      '袋の口から、古い紙の端がのぞいていた気がした。私の絵図と、同じ色の紙だった。'
+    ],
+    choices: [{ t: '炉端に戻る', to: 'irori' }]
+  },
+
+  /* ----- 夜 ----- */
+  night: {
+    art: 'corridor',
+    text: [
+      '桔梗の間に戻ると、夜はすっかり更けていた。窓の外では、霧の向こうに十三夜の月が冴えている。',
+      '床に入っても、絵図のことが頭を離れない。——そのときだった。子の刻。廊下の床が、みし、と鳴った。',
+      '障子に、人影が映っている。影はゆっくりと、私の部屋の前で止まった。'
+    ],
+    choices: [
+      { t: '襖の隙間から、そっと覗く', to: 'night_peek' },
+      { t: '寝たふりをして、様子をうかがう', to: 'night_sleep' },
+      { t: '裏の窓から抜け出し、黒田の部屋へ知らせに走る', to: 'night_kuroda' }
+    ]
+  },
+  night_peek: {
+    art: 'corridor',
+    set: { clue_smell: true },
+    text: [
+      '息を殺して覗いた。月明かりの廊下に、黒い人影。手拭いで顔を隠している。',
+      'ふわり、と袖口から薬草のような匂いが漂った。',
+      '影はこちらの気配に気づき、音もなく階段を下りていった。絵図は、無事だった。'
+    ],
+    choices: [{ t: '朝を待つ', to: 'morning' }]
+  },
+  night_sleep: {
+    art: 'corridor',
+    set: f => ({ stolen: !!f.hidden }),
+    text: f => [
+      '目を閉じ、寝息をまねた。襖がわずかに開く気配。畳をすべる足音。',
+      ...(f.hidden
+        ? ['荷をまさぐる、かすかな音。やがて足音は遠ざかった。恐る恐る荷を探ると、画帖に挟んだはずの絵図が、消えていた。']
+        : ['足音は私の枕もとで止まった。懐の絵図に触れようとする気配。——私は、わざと寝返りを打った。影は舌打ちを残して、去っていった。'])
+    ],
+    choices: [{ t: '朝を待つ', to: 'morning' }]
+  },
+  night_kuroda: {
+    art: 'corridor',
+    add: { trust_kuroda: 1 },
+    set: f => ({ stolen: !!f.hidden }),
+    text: f => [
+      '庇を伝って黒田の部屋の戸を叩くと、浪人はすでに刀を手に起きていた。\n「…やはり来たか」',
+      '二人で廊下へ出たが、影はもう霧のように消えていた。',
+      ...(f.hidden
+        ? ['部屋へ戻ると、荷物の画帖から絵図が消えていた。黒田が低くつぶやく。「…すまぬ。後手に回った」']
+        : ['懐の絵図は無事だった。黒田が低くつぶやく。「次は、油断するな」'])
+    ],
+    choices: [{ t: '朝を待つ', to: 'morning' }]
+  },
+
+  /* ----- 昼 ----- */
+  morning: {
+    art: 'dawn',
+    text: f => [
+      '夜が明け、霧は薄れた。窓の下では、水桶を運ぶおすずの姿が見える。',
+      ...(f.stolen
+        ? ['だが、私の胸は重い。絵図が消えている。——いや、待て。絵師の目は、一度見た線を忘れない。画帖を開いて記憶をたよりに描き起こすと、寺、池、水車、鳥居、そして隅の「三」の字まで、寸分違わず紙の上に蘇った。']
+        : ['懐の絵図を広げてみる。寺、池、水車、鳥居。四つの場所に朱の点が打たれ、隅には「三」とだけ記されている。']),
+      '階下から、お蔦の声がした。\n「今夜は十三夜。日が沈むころ、池の鳥居で、皆さまとお月見をいたしましょう」',
+      '夕刻までは、まだ時がある。'
+    ],
+    choices: [{ t: '宿場を歩いてみる', to: 'day' }]
+  },
+  day: {
+    art: 'dawn',
+    text: f => nVisit(f) === 0
+      ? ['絵図に描かれた場所は三つ。山寺、池の鳥居、水車小屋。夕刻までに、どこを訪ねよう。']
+      : ['日は少しずつ傾いていく。次はどこへ向かおう。'],
+    choices: [
+      { t: '山寺をたずねる', to: 'temple', if: f => !f.visited_temple },
+      { t: '池の鳥居へ行く', to: 'pond', if: f => !f.visited_pond },
+      { t: '水車小屋をのぞく', to: 'wheel', if: f => !f.visited_wheel },
+      { t: '宿へ戻り、夕刻を待つ', to: 'evening', if: f => nVisit(f) >= 2 }
+    ]
+  },
+
+  temple: {
+    art: 'temple',
+    set: { visited_temple: true, clue_moral: true },
+    text: [
+      '苔むした石段を上ると、山寺の庭で住職が落ち葉を掃いていた。慈念と名乗るその老僧は、私の絵図に目を細めた。',
+      '「ほう…天満屋の絵図か。なつかしい。あの店の銭はな、飢饉のとき、米を買えず田畑を売り払った者らから、搾り取ったものじゃ。この村の者たちの、血の銭よ」',
+      '「番頭だった源兵衛は、最後に良心の呵責に耐えかね、金を隠して消えた。今は孫娘のおすずが、月見屋で暮らしておる」',
+      '慈念の瞳が、静かにこちらを見る。\n「もし見つかるなら、あれは村に返されるべき金じゃ。…そう思わぬか」'
+    ],
+    choices: [
+      { t: '静かにうなずき、寺を辞す', to: 'day' },
+      { t: '「もし返せたら、村はどうなりますか」と尋ねる', to: 'temple_more' }
+    ]
+  },
+  temple_more: {
+    art: 'temple',
+    text: [
+      '「米蔵が建つ。凶作の年にも、子を飢えさせずにすむ蔵がな」\n慈念は庭の銀杏を見上げた。',
+      '「わしは、あの木が三度裸になるのを、飢えた村と共に見てきた。…もう、あんな冬はたくさんじゃ」',
+      '黄色い葉が一枚、ひらりと私の画帖に舞い落ちた。'
+    ],
+    choices: [{ t: '一礼して、寺を辞す', to: 'day' }]
+  },
+
+  pond: {
+    art: 'pond',
+    set: { visited_pond: true },
+    text: f => (f.sketched || f.clue_steps)
+      ? ['池のほとりに立つ。水面は鏡のようで、鳥居が逆さに映っている。']
+      : [
+        '林を抜けると、静かな池が現れた。水面に、朱の鳥居が逆さに映っている。絵図に描かれた、あの鳥居だ。',
+        '鳥居は池の南岸に立ち、傍らには小さな石の祠。水面は昼の光をはね返している。',
+        '絵師としては、描かずにいられない。しかし宝を探すなら、足もとを調べるべきかもしれぬ。'
+      ],
+    choices: [
+      { t: '画帖に写し取る', to: 'pond_sketch', if: f => !f.sketched },
+      { t: '鳥居の足もとを調べる', to: 'pond_stones', if: f => !f.clue_steps },
+      { t: '池をあとにする', to: 'day' }
+    ]
+  },
+  pond_sketch: {
+    art: 'pond',
+    set: { sketched: true },
+    text: [
+      '池のほとりに腰を下ろし、筆を走らせた。水面に映る鳥居、揺れる枯れ蘆、遠い山の稜線。',
+      '描くうち、あることに気づく。鳥居の影は、いまは足もとに短い。だが日が傾けば、月が昇れば——影の伸びる向きは、きっと変わる。',
+      '『月が鳥居をくぐるとき、影が行き先を教える』。おすずの言葉が、よみがえった。'
+    ],
+    choices: [{ t: '画帖を閉じる', to: 'pond' }]
+  },
+  pond_stones: {
+    art: 'pond',
+    set: { clue_steps: true },
+    text: [
+      '鳥居の根もとの苔をはらうと、平らな石が三つ、等間隔に埋まっていた。',
+      'そのうちの一つに、小さな窪みが刻まれている。何かの目印のようだ。\n絵図の隅の「三」の字が、ぴたりと重なった。——ここから、三歩。'
+    ],
+    choices: [{ t: '立ち上がる', to: 'pond' }]
+  },
+
+  wheel: {
+    art: 'wheel',
+    set: { visited_wheel: true, clue_thief: true },
+    text: f => [
+      '小川のほとりの水車小屋は、半ば朽ちかけていた。ぎい、ぎい、と水車が眠たげに回っている。',
+      f.clue_smell
+        ? '戸を押すと、粉の匂いに混じって、かすかな薬草の香りがした。昨夜の人影と、同じ匂いだ。'
+        : '戸を押すと、粉の匂いに混じって、かすかな薬草の香りがした。',
+      '藁の下から、小さな鉄の道具がいくつか出てきた。錠前をこじ開ける鍵抜きだ。柄には、黒い鴉の焼き印がある。',
+      '「鴉の印…」\n足音に振り返ったが、誰もいない。ただ、霧のような風が戸を鳴らした。'
+    ],
+    choices: [{ t: '鍵抜きを懐にしまい、小屋を出る', to: 'day' }]
+  },
+
+  /* ----- 十三夜 ----- */
+  evening: {
+    art: 'pondNight',
+    text: [
+      '日が沈み、霧が池のほとりに降りてきた。お蔦の先導で、私たちは提灯を手に池へ向かった。弥平、黒田、おすず、そして慈念の姿もある。',
+      '東の山の端から、十三夜の月が昇る。池の水面が、銀色にふるえた。',
+      '「さあ、お月見のはじまりですよ」\nお蔦が、静かに言った。'
+    ],
+    choices: [{ t: '鳥居を見上げる', to: 'pond_night' }]
+  },
+  pond_night: {
+    art: 'pondNight',
+    text: [
+      '月が、ゆっくりと鳥居の笠木の下を通る。逆さに映る鳥居の中に、満月がぴたりとはまった。',
+      'そのとき、鳥居の長い影が地面を這い、祠の脇の一点を指した。——あそこだ。',
+      'ふと気づく。弥平が、いつのまにか私の背後に立っていた。薬箱を抱え、にやにやと笑いながら。'
+    ],
+    choices: [
+      { t: '「弥平さん。あなたの薬箱を、見せてもらえますか」', to: f => f.clue_thief ? 'yahei_caught' : 'yahei_escape' },
+      { t: '「黒田さん、あなたこそ宝を狙っていたのでは」', to: 'accuse_kuroda' },
+      { t: '何も言わず、影の指す先を見つめる', to: 'dig' },
+      { t: '画帖を開き、この月夜を描きとめる', to: 'ending_art', if: f => f.sketched }
+    ]
+  },
+
+  yahei_caught: {
+    art: 'pondNight',
+    set: { exposed: true },
+    text: f => [
+      '「あなたの薬箱の蓋の裏に、鴉の焼き印があるはずです。水車小屋で見つけた鍵抜きと、同じものが」',
+      '弥平の笑みが凍った。薬箱を奪ってひっくり返すと、二重底から鴉の印の匕首と、おすずの守り袋から抜き取られた紙片が転がり出た。',
+      ...((f.trust_kuroda || 0) >= 1
+        ? ['黒田が音もなく背後に回り、刀の柄に手をかける。\n「観念しろ、“夜烏の弥平”」\n弥平は力なく、その場にへたり込んだ。']
+        : ['弥平は提灯を蹴り倒し、闇にまぎれて霧の中へ走り去った。\n「宝は諦めたぜ、絵師さんよ！」\n遠ざかる声を、誰も追えなかった。']),
+      '紙片はおすずの手に戻った。お蔦が、静かに頷く。\n「ありがとうございます、宗太郎さま」'
+    ],
+    choices: [{ t: '影の指す先へ向かう', to: 'dig' }]
+  },
+  yahei_escape: {
+    art: 'pondNight',
+    text: [
+      '「証拠もなしに、人を疑うもんじゃねえや」\n弥平は肩をすくめ、薬箱の蓋をひらいてみせた。何も出てこない。蓋の裏に印があることなど、私は知らなかったのだ。',
+      '場が白けたそのとき、弥平はおすずの手から守り袋をひったくった。\n「悪いな。謎歌は、これで揃った」',
+      '提灯が倒れ、闇が落ちる。霧の中へ走り去る足音。追いすがったが、池のほとりに残ったのは、泣きじゃくるおすずと、守り袋の切れ端だけだった。',
+      '翌朝、祠の脇には大きな穴が掘られ、千両箱は跡形もなく消えていた。——“夜烏の弥平”の名を私が知るのは、それからずっと後のことである。'
+    ],
+    end: { title: '霧に消えた宝', kind: 'bad' }
+  },
+  accuse_kuroda: {
+    art: 'pondNight',
+    text: [
+      '「黒田さん、あなたこそ宝を狙っていたのでは」\n言った瞬間、場の空気が凍りついた。',
+      '黒田は目を細め、ゆっくりと首を振る。\n「…そう見えたか。ならば、これ以上ここにいる理由はない」',
+      '刀を腰に収め、浪人は霧の中へ歩み去った。誰も止められなかった。',
+      '背後で、ふっと弥平が笑った。\n「いい子だ、絵師さん」',
+      '——しまった。護りの刃を、自分で追い払ってしまったのだ。その夜、池のほとりで何が起きたか。私は、ほとんど覚えていない。気がつけば朝で、画帖だけが濡れた草の上に落ちていた。'
+    ],
+    end: { title: '疑いの月', kind: 'bad' }
+  },
+
+  dig: {
+    art: 'pondNight',
+    text: [
+      '影の指す先は、祠の脇の一点。だが、どこから、どう掘るのか。',
+      'お蔦が、鍬を二つ運んできた。\n「どうか、ご自分の目で確かめてください」'
+    ],
+    choices: [
+      { t: '影の先端、祠の脇をそのまま掘る', to: 'dig_wrong' },
+      { t: '池の水面に月が映る、岸辺の真下を掘る', to: 'dig_wrong' },
+      { t: '鳥居の足もとの石から、影の方へ三歩進んで掘る', to: f => safeNow(f) ? 'chest' : 'ambush', if: f => f.clue_steps || f.sketched }
+    ]
+  },
+  dig_wrong: {
+    art: 'pondNight',
+    text: [
+      '掘れど掘れど、出てくるのは石ころと古草履ばかり。夜半、ようやく鍬が硬いものに当たった。',
+      '小さな木箱。中には、寛永通宝が一枚と、古びた紙が一枚。\n『欲をかく者、ここを掘れ。　天満屋』',
+      '「あらまあ。父らしい洒落ですこと」\nお蔦が袖で口を隠して笑った。',
+      '千両箱は、ついに見つからなかった。私は寛永通宝を握りしめて江戸へ帰り、この顛末を絵草紙にした。——これが意外に売れた。宝は見つからずとも、飯の種にはなったのである。'
+    ],
+    end: { title: '天満屋の洒落', kind: 'funny' }
+  },
+  ambush: {
+    art: 'pondNight',
+    text: [
+      '三歩。鍬を入れると、がつん、と硬い手応えがあった。——その瞬間、背後で、鴉の羽音のような音がした。',
+      '「ご苦労だったな、絵師さん」\n弥平だった。振り向く間もなく、甘い煙が鼻を突く。薬売りの本領。眠り薬である。',
+      '翌朝、霧の晴れた池のほとりで目を覚ますと、私は鳥居の柱にしばりつけられていた。傍らで、皆が同じように眠っている。',
+      '祠の脇には大きな穴。千両箱は、跡形もない。鳥居の影だけが、何事もなかったように、地面に伸びていた。'
+    ],
+    end: { title: '鴉の羽音', kind: 'bad' }
+  },
+
+  chest: {
+    art: 'chest',
+    text: f => [
+      '鍬が、こつん、と鈍い音を立てた。慎重に土をのけると、油紙に包まれた古い長持が現れた。',
+      '蓋を開ける。月明かりの中で、ぎっしりと詰まった大判小判が、ひとつひとつ金色の光をはじいた。千両箱だ。',
+      ...(!f.exposed
+        ? ['茂みの奥で、黒い影が逃げ去る気配がした。黒田が刀の鯉口を鳴らす。「…やはり尾けていたか。薬売りめ」']
+        : []),
+      '千両の底には、一冊の帳面。天満屋の悪事の記録と、番頭・源兵衛の詫び書きが残されていた。\n『この金は、飢えた者たちのもの。いつか正しい者の手で、返してくれ』',
+      'みなが息をのんで、私を見る。この絵図を預かった者が、決めねばならない。'
+    ],
+    choices: [
+      { t: '村へ返す。慈念和尚に預け、飢饉に備える蔵を建ててもらう', to: 'ending_true' },
+      { t: '黒田に託し、藩の借財に充てて、村の年貢を軽くしてもらう', to: 'ending_samurai', if: f => (f.trust_kuroda || 0) >= 2 },
+      { t: 'ここまで来たのだ。千両箱は、私がもらう', to: 'ending_greed' }
+    ]
+  },
+
+  /* ----- 結末 ----- */
+  ending_true: {
+    art: 'dawn',
+    text: [
+      '千両箱は慈念和尚の手で、ひとまず寺の蔵に納められた。翌春、霧ヶ原の村には、真新しい米蔵が建った。',
+      'お蔦は、天満屋の娘であったと、その日はじめて明かした。\n「父の罪を、誰かが正してくれるのを、ずっと待っていたのです」',
+      '私は礼として、小判を一枚だけいただいた。けれど、それを使うことはなかった。画帖の最初の頁にあの月夜の池を描き、その小判を栞のように挟んである。',
+      '十三夜が来るたび、私は思い出す。宝とは、掘り当てるものではなく、返してこそ光るのだと。'
+    ],
+    end: { title: '月下の千両箱', kind: 'true' }
+  },
+  ending_samurai: {
+    art: 'dawn',
+    text: [
+      '黒田典膳は、千両箱の前に膝をつき、しばし無言だった。\n「…かたじけない。旧主の借財、これで国元の年貢の軽減が叶う」',
+      '後日、黒田の国元から使いが来た。千両のうち半ばは領民に返され、残りは霧ヶ原の寺に納められたという。',
+      '黒田は再び旅に出た。別れ際、一言だけ。\n「絵師どの。あの夜の月は、よい絵であった」'
+    ],
+    end: { title: '黒田の忠義', kind: 'good' }
+  },
+  ending_greed: {
+    art: 'pondNight',
+    text: [
+      '私は千両箱を担ぎ、皆の制止を振り切って闇へ駆けだした。\n「待て、絵師どの！」\n黒田の声も、慈念の嘆きも、もう耳に入らない。',
+      '霧が濃い。足もとの石がぬかるむ。千両の重さは、思ったより肩に食い込んだ。',
+      '橋の上で、板が、ぎしりと鳴った。——あとは、水の音だけである。',
+      '気がつくと、私は冷たい淵の岸にすがりついていた。千両箱は、はるか底。かろうじて命だけは助かったが、霧ヶ原の宿場には、二度と足を踏み入れられなかった。'
+    ],
+    end: { title: '欲の重み', kind: 'bad' }
+  },
+  ending_art: {
+    art: 'pondNight',
+    text: [
+      '私は鍬を置き、画帖を開いた。\n「宗太郎さん…？」\nおすずが不思議そうに覗きこむ。',
+      '月、鳥居、水面の月影、霧。一息に描き上げた一枚は、自分でも驚くほど静かで、深かった。',
+      '描き終えたとき、慈念和尚がぽつりと言った。\n「…掘らずとも、よいではないか。あの絵が、宝じゃ」',
+      'その夜、穴だけを掘りあてた弥平は、駆けつけた黒田にお縄となった。',
+      '半年後、江戸の版元から錦絵『十三夜 霧ヶ原』が売り出された。月見客が宿場に押し寄せ、村は久しぶりに潤ったという。',
+      '千両箱は、誰にも掘り返されないまま、鳥居の影の下で、今も眠っている。'
+    ],
+    end: { title: '月夜の一枚', kind: 'secret' }
+  }
+};
+
+// 手帖に載せる手がかり（フラグが立つと表示される）
+const CLUES = [
+  ['clue_verse', 'おすずの祖父の言葉『月が鳥居をくぐるとき、影が行き先を教える』'],
+  ['amulet_seen', 'おすずの守り袋に、古い紙が入っている'],
+  ['kuroda_warn', '黒田の忠告「あの薬売りの箱は軽すぎる」'],
+  ['stolen', '絵図は盗まれた。記憶をたよりに描き写した'],
+  ['clue_smell', '夜の人影は、薬草のような匂いがした'],
+  ['clue_moral', '天満屋の金は、飢饉で苦しんだ村人から搾り取ったもの（慈念和尚）'],
+  ['sketched', '池の鳥居の影は、日と月の高さで向きが変わる'],
+  ['clue_steps', '鳥居の足もとの石に、「三歩」の目印'],
+  ['clue_thief', '水車小屋で、鴉の焼き印のある鍵抜きを見つけた']
+];
+
+/* ---------- 3) エンジン ---------- */
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存できない環境でも遊べる */ } }
+};
+const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const S = { id: null, f: {}, fPre: {}, lines: [], page: 0, typing: false, timer: 0, art: null, screen: 'title', shown: [] };
+
+function show(name) {
+  S.screen = name;
+  ['title', 'game', 'endings'].forEach(n => { $('#screen-' + n).hidden = n !== name; });
+  window.scrollTo(0, 0);
+}
+function applyFx(o) {
+  if (o.set) Object.assign(S.f, typeof o.set === 'function' ? o.set(S.f) : o.set);
+  if (o.add) for (const k in o.add) S.f[k] = (S.f[k] || 0) + o.add[k];
+}
+function setArt(name) {
+  if (name === S.art) return;
+  S.art = name;
+  const el = $('#art');
+  el.innerHTML = ART[name]();
+  el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+}
+function enter(id) {
+  const sc = SC[id];
+  if (!sc) { console.error('場面が見つかりません: ' + id); return; }
+  S.id = id; S.page = 0;
+  S.fPre = JSON.parse(JSON.stringify(S.f));          // 場面に入る前のフラグ（セーブ用）
+  S.lines = typeof sc.text === 'function' ? sc.text(S.f) : sc.text;
+  applyFx(sc);
+  show('game');
+  setArt(sc.art);
+  $('#choices').hidden = true; $('#choices').innerHTML = '';
+  $('#endcard').hidden = true;
+  if (sc.end) { recordEnding(id); store.set('kiri-save', null); }
+  else store.set('kiri-save', { id, f: S.fPre });
+  showLine();
+}
+function showLine() {
+  const str = S.lines[S.page];
+  const txt = $('#txt');
+  txt.classList.toggle('say', str.charAt(0) === '「');
+  $('#next').hidden = true;
+  clearTimeout(S.timer);
+  if (reduceMotion) { txt.textContent = str; lineDone(); return; }
+  S.typing = true; let i = 0; txt.textContent = '';
+  (function step() {
+    i++; txt.textContent = str.slice(0, i);
+    if (i >= str.length) { S.typing = false; lineDone(); return; }
+    S.timer = setTimeout(step, /[、。！？…]/.test(str.charAt(i - 1)) ? 130 : 32);
+  })();
+}
+function lineDone() {
+  if (S.page < S.lines.length - 1) $('#next').hidden = false;
+  else showChoices();
+}
+function advance() {
+  if (S.screen !== 'game') return;
+  if (S.typing) { clearTimeout(S.timer); S.typing = false; $('#txt').textContent = S.lines[S.page]; lineDone(); return; }
+  if (S.page < S.lines.length - 1) { S.page++; showLine(); }
+}
+function showChoices() {
+  const sc = SC[S.id];
+  if (sc.end) { showEnd(sc); return; }
+  const list = (sc.choices || []).filter(c => !c.if || c.if(S.f));
+  S.current = list;
+  const box = $('#choices'); box.innerHTML = '';
+  list.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'choice';
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = String(i + 1);
+    const t = document.createElement('span'); t.textContent = c.t;
+    b.append(n, t);
+    b.addEventListener('click', () => choose(c));
+    box.appendChild(b);
+  });
+  box.hidden = false;
+}
+function choose(c) {
+  applyFx(c);
+  enter(typeof c.to === 'function' ? c.to(S.f) : c.to);
+}
+const ENDINGS = Object.keys(SC).filter(k => SC[k].end);
+function recordEnding(id) {
+  const got = store.get('kiri-end', []);
+  if (!got.includes(id)) { got.push(id); store.set('kiri-end', got); }
+}
+function showEnd(sc) {
+  const got = store.get('kiri-end', []);
+  const card = $('#endcard');
+  card.innerHTML = '';
+  const k = document.createElement('div'); k.className = 'kind'; k.textContent = KIND[sc.end.kind];
+  const h = document.createElement('h2'); h.textContent = sc.end.title;
+  const c = document.createElement('div'); c.className = 'count'; c.textContent = '結末 ' + got.length + ' / ' + ENDINGS.length;
+  const row = document.createElement('div'); row.className = 'row';
+  const b1 = document.createElement('button'); b1.className = 'btn shu'; b1.type = 'button'; b1.textContent = 'もう一度はじめから';
+  b1.addEventListener('click', newGame);
+  const b2 = document.createElement('button'); b2.className = 'btn'; b2.type = 'button'; b2.textContent = '結末一覧';
+  b2.addEventListener('click', showEndings);
+  const b3 = document.createElement('button'); b3.className = 'btn'; b3.type = 'button'; b3.textContent = 'タイトルへ';
+  b3.addEventListener('click', goTitle);
+  row.append(b1, b2, b3);
+  card.append(k, h, c, row);
+  card.hidden = false;
+}
+function newGame() { S.f = {}; S.art = null; enter('prologue'); }
+function continueGame() {
+  const sv = store.get('kiri-save', null);
+  if (!sv || !SC[sv.id]) { newGame(); return; }
+  S.f = sv.f || {}; S.art = null; enter(sv.id);
+}
+function goTitle() {
+  clearTimeout(S.timer);
+  const sv = store.get('kiri-save', null);
+  $('#btn-cont').disabled = !(sv && SC[sv.id]);
+  $('#btn-end').textContent = '結末一覧（' + store.get('kiri-end', []).length + ' / ' + ENDINGS.length + '）';
+  show('title');
+}
+function showEndings() {
+  const got = store.get('kiri-end', []);
+  $('#end-count').textContent = '見つけた結末 ' + got.length + ' / ' + ENDINGS.length;
+  const ul = $('#end-list'); ul.innerHTML = '';
+  ENDINGS.forEach(id => {
+    const li = document.createElement('li');
+    const a = document.createElement('span'), b = document.createElement('span'); b.className = 'k';
+    if (got.includes(id)) { a.textContent = SC[id].end.title; b.textContent = KIND[SC[id].end.kind]; }
+    else { li.className = 'lock'; a.textContent = '？？？？'; b.textContent = '未発見'; }
+    li.append(a, b); ul.appendChild(li);
+  });
+  show('endings');
+}
+function openNote() {
+  const ul = $('#note-list'); ul.innerHTML = '';
+  const found = CLUES.filter(c => S.f[c[0]]);
+  if (!found.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = 'まだ、手がかりはない。'; ul.appendChild(li); }
+  found.forEach(c => { const li = document.createElement('li'); li.textContent = c[1]; ul.appendChild(li); });
+  $('#notebook').hidden = false;
+}
+
+$('#title-art').insertAdjacentHTML('afterbegin', ART.title());
+$('#btn-new').addEventListener('click', newGame);
+$('#btn-cont').addEventListener('click', continueGame);
+$('#btn-end').addEventListener('click', showEndings);
+$('#btn-end-back').addEventListener('click', goTitle);
+$('#btn-home').addEventListener('click', goTitle);
+$('#btn-note').addEventListener('click', openNote);
+$('#btn-note-close').addEventListener('click', () => { $('#notebook').hidden = true; });
+$('#box').addEventListener('click', advance);
+document.addEventListener('keydown', e => {
+  if (S.screen !== 'game' || !$('#notebook').hidden) return;
+  if ((e.key === 'Enter' || e.key === ' ') && document.activeElement && document.activeElement.tagName === 'BUTTON') return;
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); advance(); return; }
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && S.current && !$('#choices').hidden && S.current[n - 1]) choose(S.current[n - 1]);
+});
+
+// 公開後の更新でも、遊んでいる場面を保つ
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ id: S.screen === 'game' ? S.id : null, f: S.fPre }));
+const boot = d => {
+  goTitle();
+  if (d && d.id && SC[d.id]) { S.f = d.f || {}; S.art = null; enter(d.id); }
+};
+if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+</script>
+</body>
+</html>
